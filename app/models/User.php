@@ -9,16 +9,16 @@ class User {
     }
 
 
-    public function getByEmail($email) {
-        $stmt = $this->pdo->prepare("SELECT * FROM users WHERE email = :email");
-        $stmt->execute([':email' => $email]);
+    public function getByEmailHash($emailHash) {
+        $stmt = $this->pdo->prepare("SELECT * FROM users WHERE email_hash = :email_hash");
+        $stmt->execute([':email_hash' => $emailHash]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    public function create($email, $hashedPassword,$role) {
-        $stmt = $this->pdo->prepare("INSERT INTO users (email, password,role) VALUES (:email, :password,:role)");
-        $stmt->execute([':email' => $email, ':password' => $hashedPassword,':role'=>$role]);
-        return $this->getByEmail($email);
+    public function create($name,$email, $hashedPassword,$role, $emailHash) {
+        $stmt = $this->pdo->prepare("INSERT INTO users (name,email, password,role,email_hash) VALUES (:name,:email, :password,:role, :email_hash)");
+        $stmt->execute([':name' => $name,':email' => $email, ':password' => $hashedPassword,':role'=>$role,':email_hash'=>$emailHash]);
+        return $this->getByEmailHash($emailHash);
     }
 
     // get user based on id for RBAC

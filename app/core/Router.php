@@ -39,6 +39,11 @@ function dispatch(PDO $pdo): bool{
     return true;
     }
 
+    if ($method === 'POST' && $url === '/api/logout') {
+    $authController->logout();
+    return true;
+    }
+
 
 
     // --------- Patients ----------
@@ -78,7 +83,7 @@ function dispatch(PDO $pdo): bool{
 
         $patientController->createPatient(
             trim($body['name'] ?? ''),
-            (int) ($body['age'] ?? 0),
+            trim($body['age'] ?? ''),
             trim($body['gender'] ?? ''),
             trim($body['phone'] ?? ''),
             trim($body['address'] ?? '')

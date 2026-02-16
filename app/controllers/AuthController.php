@@ -19,13 +19,17 @@ class AuthController {
             errorResponse('Email and password are required', 400);
             return;
         }
+        $emailHash = hash_hmac('sha256', $email, $_ENV["EMAIL_SECRET"]);
+        
 
-        $user = $this->userModel->getByEmail($email);
+        $user = $this->userModel->getByEmailHash($emailHash);
         if (!$user || !password_verify($password, $user['password'])) {
             errorResponse('Invalid email or password', 401);
             return;
         }
-            $csrfToken = bin2hex(random_bytes(32));
+
+        //CSRF token generation
+        $csrfToken = bin2hex(random_bytes(32));
         if(session_status() == PHP_SESSION_NONE){
             session_start();
         }
@@ -78,11 +82,13 @@ public function refresh(){
     $user = $stmt;
 
     if (!$user) {
-        errorResponse('Invalid refresh token', 401);
+        errorResponse('Invalid refresh token or refresh token is missing in db', 401);
+        exit;
     }
 
     if (strtotime($user['expires_at']) < time()) {
         errorResponse('Refresh token expired', 401);
+        exit;
     }
 
     // Issue NEW access token
@@ -119,32 +125,55 @@ setcookie(
     ]
 );
 
-
-
-
-
 }
 
-
+public function logout(){
+    if(!isset($_SESSION['csrf_token'])){
+        errorResponse('login first', 401);
+        exit;
+    }
+    if(session_status() == PHP_SESSION_NONE){
+        session_start();
+    }
+    unset($_SESSION['csrf_token']);
+    session_destroy();
+    successResponse(null, 'Logout successful', 200);
+    setcookie(
+    'refresh_token',
+    '',
+    [
+        'expires' => time() - (60 * 60 * 24 * 7),
+        'path' => '/',
+        'secure' => true,
+        'httponly' => true,
+        'samesite' => 'Strict'
+    ]
+);
+}
 
     public function register($data) {
         $name = trim($data['name'] ?? '');
         $email = trim($data['email'] ?? '');
         $password = trim($data['password'] ?? '');
         $role = trim($data['role'] ?? '');
-
-        if ($email === '' || $password === '') {
+        $emailHash = hash_hmac('sha256', $email, $_ENV["EMAIL_SECRET"]);
+        
+        $plainData =[
+            'name' => $name,
+            'email' => $email,
+        ];
+        if ($email === '' || $password === ''|| $role === ''|| $name === '') {
             errorResponse('Email and password are required', 400);
             return;
         }
 
-        if ($this->userModel->getByEmail($email)) {
+        if ($this->userModel->getByEmailHash($emailHash)) {
             errorResponse('Email already exists', 409);
             return;
         }
-
+        $encData = encryptData($plainData, $_ENV["ENC_KEY"]);
         $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
-        $this->userModel->create($email, $hashedPassword,$role);
+        $this->userModel->create($encData['name'],$encData['email'], $hashedPassword,$role,$emailHash);
         successResponse(null, 'Registration successful', 201);
     }
     public function unAuthorized() {
